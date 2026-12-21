@@ -1,7 +1,15 @@
 import page from "./index.html";
+import skins from "./skins.txt";
 
 const MAX_PLAYERS = 8;
 const COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0x8e24aa, 0xfb8c00, 0x00acc1, 0xec407a];
+
+const ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#15181c"/><g fill="none" stroke="#c0792b" stroke-width="24"><circle cx="256" cy="256" r="150"/><path d="M256 60v130M256 322v130M60 256h130M322 256h130"/></g><circle cx="256" cy="256" r="16" fill="#e53935"/></svg>`;
+const MANIFEST = JSON.stringify({
+  name: "قناص", short_name: "قناص", start_url: "/", display: "fullscreen", orientation: "landscape",
+  background_color: "#15181c", theme_color: "#15181c",
+  icons: [{ src: "/icon.svg", sizes: "192x192 512x512 any", type: "image/svg+xml", purpose: "any" }],
+});
 
 export default {
   async fetch(req, env) {
@@ -11,6 +19,9 @@ export default {
       if (!/^[A-Z0-9]{4}$/.test(code)) return new Response("bad room", { status: 400 });
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
     }
+    if (url.pathname === "/manifest.json") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json" } });
+    if (url.pathname === "/icon.svg") return new Response(ICON, { headers: { "content-type": "image/svg+xml" } });
+    if (url.pathname === "/skins.js") return new Response(skins, { headers: { "content-type": "text/javascript;charset=utf-8", "cache-control": "no-cache" } });
     return new Response(page, { headers: { "content-type": "text/html;charset=utf-8", "cache-control": "no-cache" } });
   },
 };
@@ -47,14 +58,15 @@ export class Room {
       id, ws,
       name: (url.searchParams.get("name") || "لاعب").slice(0, 14),
       color: COLORS.find((c) => !used.includes(c)) ?? COLORS[0],
-      kills: 0, deaths: 0, hp: 100, lastShot: 0, protectedUntil: 0,
+      skin: url.searchParams.get("skin") === "soldier" ? "soldier" : "maroon", kills: 0, deaths: 0, hp: 100, lastShot: 0, protectedUntil: 0,
     };
     if (creating) {
       const q = url.searchParams;
       const mode = q.get("mode") === "time" ? "time" : "kills";
       const limit = Math.max(1, Math.min(100, parseInt(q.get("limit"), 10) || (mode === "time" ? 5 : 15)));
       const map = Math.max(0, Math.min(2, parseInt(q.get("map"), 10) || 0));
-      this.settings = { mode, limit, map };
+      const speed = [1, 1.5, 2, 2.5].includes(Number(q.get("speed"))) ? Number(q.get("speed")) : 1;
+      this.settings = { mode, limit, map, speed, slide: q.get("slide") === "1" };
       this.state = "lobby";
       this.hostId = id;
     }
@@ -81,7 +93,7 @@ export class Room {
   sendRoom() {
     this.all({
       t: "room", settings: this.settings, host: this.hostId, state: this.state,
-      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, kills: p.kills, deaths: p.deaths })),
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, skin: p.skin, kills: p.kills, deaths: p.deaths })),
     });
   }
 
@@ -93,7 +105,7 @@ export class Room {
     if (m.t === "ping") return this.send(p, { t: "pong", at: m.at });
     if (m.t === "start" && p.id === this.hostId && this.state !== "playing") {
       this.state = "playing";
-      for (const x of this.players.values()) Object.assign(x, { kills: 0, deaths: 0, hp: 100 });
+      for (const x of this.players.values()) { clearTimeout(x.regen); Object.assign(x, { kills: 0, deaths: 0, hp: 100 }); }
       clearTimeout(this.timer);
       if (this.settings.mode === "time") {
         const ms = this.settings.limit * 60000;
@@ -102,6 +114,10 @@ export class Room {
       }
       this.sendRoom();
       return this.all(this.startMsg());
+    }
+    if (m.t === "skin" && this.state !== "playing") {
+      p.skin = m.skin === "soldier" ? "soldier" : "maroon";
+      return this.sendRoom();
     }
     if (this.state !== "playing") return;
     if (m.t === "pos" && Array.isArray(m.p)) {
@@ -119,7 +135,17 @@ export class Room {
       if (!v || v === p || p.hp <= 0 || v.hp <= 0 || now < v.protectedUntil || now - p.lastShot < 900) return;
       p.lastShot = now;
       v.hp -= m.head ? 100 : 60;
-      if (v.hp > 0) return this.send(v, { t: "hurt", hp: v.hp, by: p.id });
+      clearTimeout(v.regen);
+      if (v.hp > 0) {
+        const step = () => {
+          if (v.hp <= 0 || v.hp >= 100) return;
+          v.hp = Math.min(100, v.hp + 20);
+          this.send(v, { t: "heal", hp: v.hp });
+          v.regen = setTimeout(step, 1000);
+        };
+        v.regen = setTimeout(step, 5000);
+        return this.send(v, { t: "hurt", hp: v.hp, by: p.id });
+      }
       p.kills++;
       v.deaths++;
       this.all({ t: "kill", by: p.id, victim: v.id, head: !!m.head });
