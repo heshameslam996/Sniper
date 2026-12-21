@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>قناص</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#15181c;color:#fff;font-family:system-ui,sans-serif;touch-action:none}
+canvas{display:block;position:fixed;inset:0}
+.screen{position:fixed;inset:0;overflow:auto;touch-action:pan-y;background:#15181cf2;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;z-index:5}
+.hide{display:none!important}
+h1{font-size:28px}
+input,select,button{font:inherit;font-size:17px;border-radius:10px;border:1px solid #445;background:#222831;color:#fff;padding:10px 14px;width:100%;max-width:320px;text-align:center}
+input{user-select:text;-webkit-user-select:text}
+button{background:#c0792b;border:0;font-weight:700}
+button.alt{background:#343b46}
+.row{display:flex;gap:8px;width:100%;max-width:320px}
+#code{font-size:44px;letter-spacing:8px;font-weight:800;direction:ltr}
+table{width:100%;max-width:360px;border-collapse:collapse;text-align:center}
+td,th{padding:6px;border-bottom:1px solid #333}
+#err{color:#ff8a80;min-height:22px}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;direction:ltr}
+#top{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:#0008;border-radius:8px;padding:4px 12px;white-space:nowrap;direction:rtl}
+#hp{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#0008;border-radius:8px;padding:4px 12px;white-space:nowrap}
+#feed{position:absolute;top:8px;right:10px;font-size:13px;text-align:right;direction:rtl;text-shadow:0 1px 2px #000}
+#cross{position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px;border-radius:3px;background:#fffc}
+#scope{position:absolute;top:50%;left:50%;width:86vmin;height:86vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 200vmax #000;border:3px solid #000}
+#scope:before,#scope:after{content:"";position:absolute;background:#000}
+#scope:before{left:0;right:0;top:50%;height:1px}
+#scope:after{top:0;bottom:0;left:50%;width:1px}
+#flash{position:absolute;inset:0;background:#f00;opacity:0;transition:opacity .4s}
+#msg{position:absolute;top:28%;width:100%;text-align:center;font-size:24px;font-weight:800;text-shadow:0 2px 4px #000;direction:rtl}
+.btn{position:absolute;pointer-events:auto;width:66px;height:66px;border-radius:50%;background:#0006;border:2px solid #fff7;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+#bFire{right:24px;bottom:70px;width:84px;height:84px;background:#c62828aa}
+#bScope{right:124px;bottom:30px}
+#bJump{right:20px;bottom:176px}
+#bReload{right:124px;bottom:118px}
+#bBoard{left:10px;top:8px;width:46px;height:46px;font-size:11px}
+#stick{position:absolute;left:34px;bottom:34px;width:120px;height:120px;border-radius:50%;background:#fff2;border:2px solid #fff5}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fff8}
+#board{position:absolute;top:50px;left:50%;transform:translateX(-50%);background:#000c;border-radius:10px;padding:8px;width:320px;direction:rtl}
+#rotate{z-index:9;justify-content:center;background:#15181c;display:none}
+@media (orientation:portrait){body.ingame #rotate{display:flex}}
+</style>
+</head>
+<body>
+
+<div id="menu" class="screen">
+  <h1>🎯 قناص</h1>
+  <input id="name" maxlength="14" placeholder="اسمك">
+  <select id="map"><option value="0">البلدة المدمرة</option><option value="1">قرية البيوت</option><option value="2">معبد الفراعنة</option></select>
+  <div class="row">
+    <select id="mode"><option value="kills">عدد كيلات</option><option value="time">بالوقت</option></select>
+    <select id="limit"></select>
+  </div>
+  <button id="create">اعمل روم</button>
+  <input id="join" maxlength="4" placeholder="كود الروم" dir="ltr">
+  <button id="joinBtn" class="alt">ادخل الروم</button>
+  <div id="err"></div>
+</div>
+
+<div id="lobby" class="screen hide">
+  <div>كود الروم</div>
+  <div id="code"></div>
+  <button id="share" class="alt">ابعت اللينك لأصحابك</button>
+  <div id="info"></div>
+  <table id="list"></table>
+  <button id="start">ابدأ الماتش</button>
+  <button id="leave" class="alt">خروج</button>
+</div>
+
+<div id="over" class="screen hide">
+  <h1 id="winner"></h1>
+  <table id="final"></table>
+  <button id="again">ماتش تاني</button>
+  <button id="leave2" class="alt">خروج</button>
+</div>
+
+<div id="hud" class="hide">
+  <div id="cross"></div>
+  <div id="scope" class="hide"></div>
+  <div id="flash"></div>
+  <div id="top"></div>
+  <div id="feed"></div>
+  <div id="msg"></div>
+  <div id="hp"></div>
+  <div id="stick"><div id="knob"></div></div>
+  <div class="btn" id="bFire">ضرب</div>
+  <div class="btn" id="bScope">سكوب</div>
+  <div class="btn" id="bJump">نط</div>
+  <div class="btn" id="bReload">تعمير</div>
+  <div class="btn" id="bBoard">الترتيب</div>
+  <table id="board" class="hide"></table>
+</div>
+
+<div id="rotate" class="screen"><h1>📱↻</h1><p>لف الموبايل بالعرض</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const store = { get(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+/* ---------- maps ---------- */
+let boxes = [];
+function B(x, z, w, d, h, color, y = 0) {
+  boxes.push({ min: [x - w / 2, y, z - d / 2], max: [x + w / 2, y + h, z + d / 2], color });
+}
+// stairs climbing toward +x (dir=1) or -x (dir=-1)
+function stairs(x, z, dir, n, color) {
+  for (let i = 0; i < n; i++) B(x + dir * i * 0.8, z, 0.8, 2.2, (i + 1) * 0.4, color);
+}
+function house(x, z, color, roof) {
+  const h = 3;
+  // front and back walls with a door and windows
+  for (const s of [-1, 1]) {
+    B(x - 3, z + s * 4, 2, 0.4, h, color);
+    B(x + 3, z + s * 4, 2, 0.4, h, color);
+    B(x - 1.5, z + s * 4, 1, 0.4, 1, color);
+    B(x - 1.5, z + s * 4, 1, 0.4, 0.8, color, 2.2);
+    B(x, z + s * 4, 2, 0.4, 0.6, color, 2.4);
+    B(x + 1.5, z + s * 4, 1, 0.4, h, color);
+  }
+  for (const s of [-1, 1]) {
+    B(x + s * 4, z - 2.6, 0.4, 2.4, h, color);
+    B(x + s * 4, z + 2.6, 0.4, 2.4, h, color);
+    B(x + s * 4, z, 0.4, 2.8, 1, color);
+    B(x + s * 4, z, 0.4, 2.8, 0.8, color, 2.2);
+  }
+  B(x, z, 8.4, 8.4, 0.3, roof, 3);
+}
+const MAPS = [
+  { // ruined town
+    sky: 0x9aa3ab, ground: 0x6b6157, size: 36,
+    spawns: [[-32, -32], [32, 32], [-32, 32], [32, -32], [0, -32], [0, 32], [-32, 0], [32, 0]],
+    build() {
+      const a = 0x8d7b68, b = 0x7a6a5d, c = 0x55504a, r = 0x6e4b3a;
+      // broken buildings
+      for (const [x, z, sx, sz] of [[-20, -18, 1, 1], [20, 18, -1, -1], [-20, 18, 1, -1], [20, -18, -1, 1]]) {
+        B(x, z - 5 * sz, 12, 0.6, 6, a); B(x - 6 * sx, z, 0.6, 10, 4, b);
+        B(x - 3 * sx, z + 5 * sz, 5, 0.6, 2, a); B(x + 4 * sx, z + 5 * sz, 3, 0.6, 3.5, a);
+        B(x + 6 * sx, z - 2 * sz, 0.6, 5, 1.2, b);
+      }
+      // central tower with a sniper deck
+      B(0, 0, 7, 7, 0.4, r, 3.2);
+      for (const [px, pz] of [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]]) B(px, pz, 0.6, 0.6, 3.2, c);
+      stairs(-10.3, 0, 1, 9, b);
+      B(0, -3.3, 7, 0.4, 1, a, 3.6); B(0, 3.3, 7, 0.4, 1, a, 3.6); B(3.3, 0, 0.4, 7, 1, a, 3.6);
+      // rubble and low walls
+      for (const [x, z, w, d, h] of [[-10, -8, 4, 1, 1.3], [10, 8, 4, 1, 1.3], [-8, 12, 1, 5, 2.4], [8, -12, 1, 5, 2.4], [0, -22, 8, 1, 1.5], [0, 22, 8, 1, 1.5], [-24, 0, 1, 8, 2.6], [24, 0, 1, 8, 2.6], [15, 0, 2.5, 2.5, 1.6], [-15, -2, 2, 2, 1], [5, 16, 3, 2, 1.1], [-5, -16, 3, 2, 1.1]]) B(x, z, w, d, h, c);
+    },
+  },
+  { // village of houses
+    sky: 0x87b5e0, ground: 0x5e7d3a, size: 36,
+    spawns: [[-32, -32], [32, 32], [-32, 32], [32, -32], [0, -32], [0, 32], [-32, 0], [32, 0]],
+    build() {
+      const roof = 0x8b3a2b;
+      const cols = [0xd9c7a3, 0xb9c3c9, 0xc98d6b, 0xcfd2a8, 0xe0d8c8, 0xa9b89a];
+      [[-19, -18], [0, -18], [19, -18], [-19, 18], [0, 18], [19, 18]].forEach(([x, z], i) => house(x, z, cols[i], roof));
+      // flat roof reachable by stairs
+      stairs(-29.2, -18, 1, 8, 0x8a8a8a);
+      stairs(29.2, 18, -1, 8, 0x8a8a8a);
+      for (const x of [-28, -14, 14, 28]) B(x, 0, 6, 0.5, 1.2, 0x8a6b45);
+      B(0, 0, 4, 4, 2.4, 0x8f8f8f); B(-7, 5, 2, 2, 1.4, 0x6d4c2f); B(7, -5, 2, 2, 1.4, 0x6d4c2f);
+      for (const [x, z] of [[-10, -8], [10, 8], [-24, 8], [24, -8], [-4, 28], [4, -28], [-30, 24], [30, -24]]) {
+        B(x, z, 0.8, 0.8, 3, 0x5b4030); B(x, z, 2.6, 2.6, 2, 0x2f5e2a, 3);
+      }
+    },
+  },
+  { // pharaoh temple
+    sky: 0xf2d9a0, ground: 0xd2b06f, size: 36,
+    spawns: [[-32, -32], [32, 32], [-32, 32], [32, -32], [0, -32], [0, 32], [-32, 0], [32, 0]],
+    build() {
+      const s = 0xc9a15a, s2 = 0xb58c48, blue = 0x2b6f8f, gold = 0xd8a62b;
+      // pyramid in the middle
+      [[14, 0], [11.6, 0.4], [9.2, 0.8], [6.8, 1.2], [4.4, 1.6], [2, 2]].forEach(([w, y]) => B(0, 0, w, w, 0.4, w > 4 ? s : gold, y));
+      // colonnades
+      for (let x = -20; x <= 20; x += 8) for (const z of [-15, 15]) { B(x, z, 1.8, 1.8, 5, s); B(x, z, 2.2, 2.2, 0.5, blue, 5); }
+      // side platforms with stairs
+      for (const d of [-1, 1]) {
+        B(d * 26, 0, 8, 12, 3.2, s2);
+        stairs(d * 15.6, 0, d, 8, s);
+        B(d * 29.7, 0, 0.6, 12, 1.1, s, 3.2);
+        B(d * 25, -4, 1.2, 1.2, 1.2, blue, 3.2); B(d * 25, 4, 1.2, 1.2, 1.2, blue, 3.2);
+      }
+      // obelisks, sand walls, crates
+      for (const [x, z] of [[-10, -26], [10, 26]]) { B(x, z, 2, 2, 7, s2); B(x, z, 1.2, 1.2, 1.2, gold, 7); }
+      for (const [x, z, w, d, h] of [[8, -24, 10, 1, 2.6], [-8, 24, 10, 1, 2.6], [-24, -20, 1, 8, 2.6], [24, 20, 1, 8, 2.6], [-12, 8, 2, 2, 1.4], [12, -8, 2, 2, 1.4], [22, -24, 5, 1, 1.2], [-22, 24, 5, 1, 1.2]]) B(x, z, w, d, h, s2);
+    },
+  },
+];
+
+/* ---------- 3D ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+document.body.prepend(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 300);
+camera.rotation.order = "YXZ";
+let scene = new THREE.Scene(), map = null;
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+function mesh(w, h, d, color) {
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+}
+function loadMap(i) {
+  map = MAPS[i];
+  boxes = [];
+  map.build();
+  const S = map.size;
+  for (const s of [-1, 1]) { B(s * (S + 0.5), 0, 1, S * 2 + 2, 7, 0x4a4540); B(0, s * (S + 0.5), S * 2 + 2, 1, 7, 0x4a4540); }
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(map.sky);
+  scene.fog = new THREE.Fog(map.sky, 50, 140);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x555044, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff2d0, 0.55); sun.position.set(20, 40, 10); scene.add(sun);
+  const g = mesh(S * 2, 1, S * 2, map.ground); g.position.y = -0.5; scene.add(g);
+  for (const b of boxes) {
+    const m = mesh(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2], b.color);
+    m.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25 }));
+    m.add(edges);
+    scene.add(m);
+  }
+}
+
+/* ---------- state ---------- */
+const R = 0.4, HEIGHT = 1.8, EYE = 1.6;
+const me = { pos: [0, 0, 0], vy: 0, yaw: 0, pitch: 0, hp: 100, ammo: 5, ground: true, deadUntil: 0, nextShot: 0, reloadUntil: 0, scoped: false };
+let ws = null, myId = 0, room = null, playing = false, timeEnd = 0, recoil = 0;
+const others = new Map();
+let tracers = [];
+
+function overlaps(p, b) {
+  return p[0] + R > b.min[0] && p[0] - R < b.max[0] && p[2] + R > b.min[2] && p[2] - R < b.max[2] && p[1] + HEIGHT > b.min[1] && p[1] < b.max[1] - 0.001;
+}
+const blocked = (p) => boxes.some((b) => overlaps(p, b));
+function moveAxis(axis, delta) {
+  const p = me.pos.slice(); p[axis] += delta;
+  const hit = boxes.filter((b) => overlaps(p, b));
+  if (!hit.length) { me.pos = p; return; }
+  const top = Math.max(...hit.map((b) => b.max[1]));
+  if (me.ground && top - me.pos[1] <= 0.45) { p[1] = top; if (!blocked(p)) me.pos = p; }
+}
+function physics(dt, mx, mz) {
+  const speed = me.scoped ? 2.5 : 6;
+  const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
+  moveAxis(0, (mx * cos + mz * sin) * speed * dt);
+  moveAxis(2, (-mx * sin + mz * cos) * speed * dt);
+  me.vy -= 20 * dt;
+  const p = me.pos.slice(); p[1] += me.vy * dt;
+  const hit = boxes.filter((b) => overlaps(p, b));
+  me.ground = false;
+  if (me.vy <= 0 && (p[1] <= 0 || hit.length)) {
+    me.pos[1] = hit.length ? Math.max(0, ...hit.map((b) => b.max[1])) : 0;
+    me.vy = 0; me.ground = true;
+  } else if (hit.length) me.vy = 0;
+  else me.pos = p;
+}
+
+// distance along ray to box, or Infinity
+function ray(o, d, min, max) {
+  let t0 = 0, t1 = Infinity;
+  for (let i = 0; i < 3; i++) {
+    let a = (min[i] - o[i]) / d[i], b = (max[i] - o[i]) / d[i];
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+    if (t0 > t1) return Infinity;
+  }
+  return t0;
+}
+
+function spawn() {
+  // pick the spawn point farthest from everyone alive
+  let best = map.spawns[0], score = -1;
+  for (const s of map.spawns) {
+    let near = 1000;
+    for (const o of others.values()) if (!o.dead) near = Math.min(near, Math.hypot(s[0] - o.to[0], s[1] - o.to[2]));
+    const v = near + Math.random() * 15;
+    if (v > score) { score = v; best = s; }
+  }
+  Object.assign(me, { pos: [best[0], 0, best[1]], vy: 0, yaw: Math.atan2(best[0], best[1]), pitch: 0, hp: 100, ammo: 5, deadUntil: 0, reloadUntil: 0, scoped: false });
+}
+
+function makeSoldier(color) {
+  const g = new THREE.Group();
+  const add = (w, h, d, c, x, y, z) => { const m = mesh(w, h, d, c); m.position.set(x, y, z); g.add(m); };
+  add(0.25, 0.8, 0.3, 0x2f332b, -0.18, 0.4, 0); add(0.25, 0.8, 0.3, 0x2f332b, 0.18, 0.4, 0);
+  add(0.7, 0.65, 0.4, color, 0, 1.12, 0);
+  add(0.36, 0.34, 0.36, 0xd9a679, 0, 1.62, 0);
+  add(0.42, 0.14, 0.42, color, 0, 1.82, 0);
+  add(0.08, 0.1, 1.1, 0x111111, 0.25, 1.25, -0.5);
+  return g;
+}
+function getOther(id) {
+  let o = others.get(id);
+  if (!o) {
+    const info = room.players.find((p) => p.id === id);
+    if (!info) return null;
+    o = { model: makeSoldier(info.color), to: [0, -50, 0], yaw: 0, dead: false, color: info.color };
+    o.model.position.set(0, -50, 0);
+    scene.add(o.model);
+    others.set(id, o);
+  }
+  return o;
+}
+
+/* ---------- sound ---------- */
+let audio = null;
+function bang(vol) {
+  if (!audio || vol < 0.02) return;
+  const n = audio.sampleRate * 0.35, buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+  const src = audio.createBufferSource(), gain = audio.createGain(), lp = audio.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = 1800; gain.gain.value = vol;
+  src.buffer = buf; src.connect(lp); lp.connect(gain); gain.connect(audio.destination); src.start();
+}
+
+function tracer(from, to, color) {
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...from), new THREE.Vector3(...to)]);
+  const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color }));
+  scene.add(line);
+  tracers.push({ line, die: performance.now() + 250 });
+}
+
+/* ---------- actions ---------- */
+function setScope(on) {
+  me.scoped = on;
+  camera.fov = on ? 20 : 75;
+  camera.updateProjectionMatrix();
+  $("scope").classList.toggle("hide", !on);
+  $("cross").classList.toggle("hide", on);
+}
+function reload() {
+  if (me.ammo < 5 && !me.reloadUntil) { me.reloadUntil = performance.now() + 2000; setScope(false); }
+}
+function fire() {
+  const now = performance.now();
+  if (!playing || me.deadUntil || now < me.nextShot || me.reloadUntil) return;
+  if (!me.ammo) return reload();
+  me.ammo--; me.nextShot = now + 1100;
+  const o = [me.pos[0], me.pos[1] + EYE, me.pos[2]];
+  // hip fire is inaccurate, scope is exact
+  const spread = me.scoped ? 0 : 0.04;
+  const yaw = me.yaw + (Math.random() - 0.5) * spread, pitch = me.pitch + (Math.random() - 0.5) * spread;
+  const d = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+  let dist = 150, target = 0, head = false;
+  for (const b of boxes) dist = Math.min(dist, ray(o, d, b.min, b.max));
+  if (d[1] < 0) dist = Math.min(dist, -o[1] / d[1]);
+  for (const [id, p] of others) {
+    if (p.dead) continue;
+    const [x, y, z] = [p.model.position.x, p.model.position.y, p.model.position.z];
+    const body = ray(o, d, [x - 0.4, y, z - 0.4], [x + 0.4, y + 1.45, z + 0.4]);
+    const h = ray(o, d, [x - 0.25, y + 1.45, z - 0.25], [x + 0.25, y + 1.92, z + 0.25]);
+    const t = Math.min(body, h);
+    if (t < dist) { dist = t; target = id; head = h <= body; }
+  }
+  const to = o.map((v, i) => v + d[i] * dist);
+  const from = [o[0] + d[0], o[1] + d[1] - 0.15, o[2] + d[2]];
+  tracer(from, to, 0xffee88);
+  send({ t: "shot", from, to });
+  if (target) { send({ t: "hit", target, head }); note("✚", 300); }
+  bang(0.8);
+  recoil = 0.05;
+}
+
+/* ---------- UI ---------- */
+const show = (id) => { for (const s of ["menu", "lobby", "over"]) $(s).classList.toggle("hide", s !== id); $("hud").classList.toggle("hide", !!id); document.body.classList.toggle("ingame", !id); };
+let noteTimer = 0;
+function note(t, ms = 1500) { $("msg").textContent = t; clearTimeout(noteTimer); noteTimer = setTimeout(() => ($("msg").textContent = ""), ms); }
+const nameOf = (id) => room?.players.find((p) => p.id === id)?.name || "؟";
+function scoreRows() {
+  return "<tr><th>اللاعب</th><th>قتل</th><th>مات</th></tr>" + [...room.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+    .map((p) => `<tr><td style="color:#${p.color.toString(16).padStart(6, "0")}">${esc(p.name)}${p.id === myId ? " (أنت)" : ""}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join("");
+}
+function fillLimits() {
+  const time = $("mode").value === "time";
+  $("limit").innerHTML = (time ? [3, 5, 10, 15] : [10, 15, 25, 40]).map((v) => `<option value="${v}">${v} ${time ? "دقايق" : "كيل"}</option>`).join("");
+}
+$("mode").onchange = fillLimits; fillLimits();
+$("name").value = store.get("name");
+$("join").value = new URLSearchParams(location.search).get("room") || "";
+
+const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+let code = "";
+function connect(c, create) {
+  const name = $("name").value.trim();
+  if (!name) return ($("err").textContent = "اكتب اسمك الأول");
+  if (!/^[A-Z0-9]{4}$/.test(c)) return ($("err").textContent = "الكود 4 حروف أو أرقام");
+  store.set("name", name);
+  audio ||= new (window.AudioContext || window.webkitAudioContext)();
+  $("err").textContent = "بيوصل...";
+  code = c;
+  const q = new URLSearchParams({ room: c, name });
+  if (create) { q.set("create", "1"); q.set("map", $("map").value); q.set("mode", $("mode").value); q.set("limit", $("limit").value); }
+  if (ws) { ws.onclose = null; ws.close(); }
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?${q}`);
+  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  ws.onclose = () => { playing = false; show("menu"); if ($("err").textContent === "" || $("err").textContent === "بيوصل...") $("err").textContent = "الاتصال اتقطع"; };
+}
+function quit() { if (ws) { ws.onclose = null; ws.close(); ws = null; } playing = false; $("err").textContent = ""; show("menu"); }
+
+$("create").onclick = () => connect(Array.from({ length: 4 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.random() * 31 | 0]).join(""), true);
+$("joinBtn").onclick = () => connect($("join").value.trim().toUpperCase(), false);
+$("leave").onclick = $("leave2").onclick = quit;
+$("start").onclick = $("again").onclick = () => send({ t: "start" });
+$("share").onclick = async () => {
+  const url = `${location.origin}/?room=${code}`;
+  try { if (navigator.share) await navigator.share({ title: "قناص", text: "ادخل الروم: " + code, url }); else { await navigator.clipboard.writeText(url); $("share").textContent = "اللينك اتنسخ"; } } catch {}
+};
+
+function onMessage(m) {
+  if (m.t === "welcome") { myId = m.id; $("err").textContent = ""; $("code").textContent = code; show("lobby"); }
+  else if (m.t === "error") $("err").textContent = m.m;
+  else if (m.t === "room") {
+    room = m;
+    const s = m.settings, host = m.host === myId;
+    $("info").textContent = `${["البلدة المدمرة", "قرية البيوت", "معبد الفراعنة"][s.map]} — ${s.mode === "time" ? s.limit + " دقايق" : "أول واحد يوصل " + s.limit + " كيل"}`;
+    $("list").innerHTML = scoreRows(); $("board").innerHTML = scoreRows(); $("final").innerHTML = scoreRows();
+    $("start").classList.toggle("hide", !host); $("again").classList.toggle("hide", !host);
+  } else if (m.t === "start") {
+    for (const o of others.values()) scene.remove(o.model);
+    others.clear(); tracers = [];
+    loadMap(m.settings.map);
+    timeEnd = m.left ? performance.now() + m.left : 0;
+    $("feed").innerHTML = ""; spawn(); setScope(false); playing = true; show(null);
+    document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
+  } else if (m.t === "pos") {
+    const o = getOther(m.id); if (!o) return;
+    if (o.to[1] < -10) o.model.position.set(...m.p);
+    o.to = m.p; o.yaw = m.y;
+  } else if (m.t === "shot") {
+    const o = others.get(m.id);
+    tracer(m.from, m.to, o ? o.color : 0xffffff);
+    bang(Math.min(0.6, 6 / Math.hypot(m.from[0] - me.pos[0], m.from[2] - me.pos[2])));
+  } else if (m.t === "hurt") {
+    me.hp = m.hp; $("flash").style.opacity = 0.5; setTimeout(() => ($("flash").style.opacity = 0), 150);
+  } else if (m.t === "kill") {
+    const line = document.createElement("div");
+    line.textContent = `${nameOf(m.by)} ${m.head ? "🎯" : "🔫"} ${nameOf(m.victim)}`;
+    $("feed").append(line); setTimeout(() => line.remove(), 5000);
+    if (m.victim === myId) { me.hp = 0; me.deadUntil = performance.now() + 3000; setScope(false); note(`${nameOf(m.by)} قنصك`, 3000); }
+    else { const o = others.get(m.victim); if (o) { o.dead = true; o.model.visible = false; } if (m.by === myId) note(m.head ? "هيد شوت! 🎯" : "قتلت " + nameOf(m.victim)); }
+  } else if (m.t === "spawned") {
+    const o = others.get(m.id); if (o) { o.dead = false; o.to = [0, -50, 0]; o.model.position.set(0, -50, 0); o.model.visible = true; }
+  } else if (m.t === "left") {
+    const o = others.get(m.id); if (o) { scene.remove(o.model); others.delete(m.id); }
+  } else if (m.t === "over") {
+    playing = false; setScope(false);
+    const top = [...room.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    $("winner").textContent = top.length > 1 && top[0].kills === top[1].kills && top[0].deaths === top[1].deaths ? "تعادل!" : "🏆 الفايز: " + top[0].name;
+    show("over");
+  }
+}
+
+/* ---------- touch ---------- */
+let move = [0, 0], stickId = null, lookId = null, last = [0, 0];
+function stickSet(e) {
+  const r = $("stick").getBoundingClientRect();
+  let x = (e.clientX - r.left - 60) / 45, y = (e.clientY - r.top - 60) / 45;
+  const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  move = [x, y];
+  $("knob").style.transform = `translate(${x * 40}px,${y * 40}px)`;
+}
+function look(dx, dy) {
+  const k = me.scoped ? 0.0016 : 0.006;
+  me.yaw -= dx * k;
+  me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch - dy * k));
+}
+const actions = { bFire: fire, bScope: () => !me.deadUntil && !me.reloadUntil && setScope(!me.scoped), bJump: () => { if (me.ground) me.vy = 6.5; }, bReload: reload, bBoard: () => $("board").classList.toggle("hide") };
+addEventListener("pointerdown", (e) => {
+  if (!playing) return;
+  const btn = e.target.closest(".btn");
+  if (btn) actions[btn.id]();
+  if (stickId === null && !btn && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4) { stickId = e.pointerId; stickSet(e); }
+  else if (lookId === null && (!btn || btn.id === "bFire")) { lookId = e.pointerId; last = [e.clientX, e.clientY]; }
+});
+addEventListener("pointermove", (e) => {
+  if (e.pointerId === stickId) stickSet(e);
+  else if (e.pointerId === lookId) { look(e.clientX - last[0], e.clientY - last[1]); last = [e.clientX, e.clientY]; }
+});
+for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, (e) => {
+  if (e.pointerId === stickId) { stickId = null; move = [0, 0]; $("knob").style.transform = ""; }
+  if (e.pointerId === lookId) lookId = null;
+});
+addEventListener("contextmenu", (e) => e.preventDefault());
+
+/* ---------- loop ---------- */
+let prev = performance.now(), sent = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+  if (!playing) return;
+  if (me.deadUntil) {
+    if (now >= me.deadUntil) { spawn(); send({ t: "respawn" }); }
+  } else {
+    physics(dt, move[0], move[1]);
+    if (me.reloadUntil && now >= me.reloadUntil) { me.ammo = 5; me.reloadUntil = 0; }
+    if (now - sent > 100) { sent = now; send({ t: "pos", p: me.pos.map((v) => +v.toFixed(2)), y: +me.yaw.toFixed(2) }); }
+  }
+  for (const o of others.values()) {
+    o.model.position.lerp(new THREE.Vector3(...o.to), Math.min(1, dt * 12));
+    o.model.rotation.y = o.yaw;
+  }
+  tracers = tracers.filter((t) => { if (now < t.die) return true; scene.remove(t.line); return false; });
+  recoil *= 0.85;
+  camera.position.set(me.pos[0], me.pos[1] + (me.deadUntil ? 0.4 : EYE), me.pos[2]);
+  camera.rotation.set(me.pitch + recoil, me.yaw, 0);
+  const left = Math.max(0, Math.ceil((timeEnd - now) / 1000));
+  const mine = room.players.find((p) => p.id === myId);
+  $("top").textContent = room.settings.mode === "time" ? `⏱ ${left / 60 | 0}:${String(left % 60).padStart(2, "0")} | كيلاتك ${mine?.kills ?? 0}` : `كيلاتك ${mine?.kills ?? 0} من ${room.settings.limit}`;
+  $("hp").textContent = `❤ ${Math.max(0, me.hp)}   ▮ ${me.reloadUntil ? "..." : me.ammo + "/5"}`;
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
