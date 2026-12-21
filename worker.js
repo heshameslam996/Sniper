@@ -70,7 +70,7 @@ export class Room {
       const limit = Math.max(1, Math.min(100, parseInt(q.get("limit"), 10) || (mode === "time" ? 5 : 15)));
       const map = Math.max(0, Math.min(2, parseInt(q.get("map"), 10) || 0));
       const speed = [1, 1.5, 2, 2.5].includes(Number(q.get("speed"))) ? Number(q.get("speed")) : 1;
-      this.settings = { mode, limit, map, speed, slide: q.get("slide") === "1" };
+      this.settings = { mode, limit, map, speed, slide: q.get("slide") === "1", weapon: q.get("weapon") === "ar" ? "ar" : "sniper" };
       this.state = "lobby";
       this.hostId = id;
     }
@@ -132,6 +132,7 @@ export class Room {
     }
     if (this.state !== "playing") return;
     if (m.t === "pos" && Array.isArray(m.p)) {
+      p.pos = m.p.slice(0, 3);
       return this.all({ t: "pos", id: p.id, p: m.p.slice(0, 3), y: m.y, c: m.c }, p);
     }
     if (m.t === "shot") return this.all({ t: "shot", id: p.id, from: m.from, to: m.to }, p);
@@ -143,9 +144,18 @@ export class Room {
     if (m.t === "hit") {
       const v = this.players.get(m.target);
       const now = Date.now();
-      if (!v || v === p || p.hp <= 0 || v.hp <= 0 || now < v.protectedUntil || now - p.lastShot < 900) return;
-      p.lastShot = now;
-      v.hp -= m.head ? 100 : 60;
+      if (!v || v === p || p.hp <= 0 || v.hp <= 0 || now < v.protectedUntil) return;
+      const knife = m.w === "knife", ar = this.settings.weapon === "ar";
+      if (knife) {
+        // the server checks that the two players really are close
+        if (now - (p.lastStab || 0) < 700 || !p.pos || !v.pos || Math.hypot(p.pos[0] - v.pos[0], p.pos[1] - v.pos[1], p.pos[2] - v.pos[2]) > 4) return;
+        p.lastStab = now;
+        v.hp = 0;
+      } else {
+        if (now - p.lastShot < (ar ? 70 : 900)) return;
+        p.lastShot = now;
+        v.hp -= ar ? (m.head ? 45 : 22) : m.head ? 100 : 60;
+      }
       clearTimeout(v.regen);
       if (v.hp > 0) {
         const step = () => {
@@ -159,7 +169,7 @@ export class Room {
       }
       p.kills++;
       v.deaths++;
-      this.all({ t: "kill", by: p.id, victim: v.id, head: !!m.head });
+      this.all({ t: "kill", by: p.id, victim: v.id, head: !!m.head, knife });
       this.sendRoom();
       if (this.settings.mode === "kills" && p.kills >= this.settings.limit) this.finish();
     }
