@@ -11,7 +11,9 @@ const MANIFEST = JSON.stringify({
   icons: [{ src: "/icon.svg", sizes: "192x192 512x512 any", type: "image/svg+xml", purpose: "any" }],
 });
 
-const pickSkin = (s) => (["maroon", "diva", "beach", "soldier"].includes(s) ? s : "maroon");
+const pickSkin = (s) => (["maroon", "diva", "beach", "star", "surfer", "army", "blue", "skull", "soldier"].includes(s) ? s : "maroon");
+
+const INVITE = "6ef2f3efcbe2d0df44a3526e0c79070bd66cf32b88605edc1dff86427e867a81";
 
 export default {
   async fetch(req, env) {
@@ -116,6 +118,13 @@ export class Room {
       }
       this.sendRoom();
       return this.all(this.startMsg());
+    }
+    if (m.t === "invite" && this.state !== "playing") {
+      const bytes = new TextEncoder().encode(String(m.code).trim().toUpperCase().slice(0, 12));
+      return crypto.subtle.digest("SHA-256", bytes).then((d) => {
+        const hex = [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+        this.send(p, { t: "invite", ok: hex === INVITE });
+      });
     }
     if (m.t === "skin" && this.state !== "playing") {
       p.skin = pickSkin(m.skin);

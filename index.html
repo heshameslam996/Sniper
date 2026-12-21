@@ -84,8 +84,9 @@ td,th{padding:6px;border-bottom:1px solid #333}
   <div id="code"></div>
   <button id="share" class="alt">ابعت اللينك لأصحابك</button>
   <div id="info"></div>
-  <div class="row" style="align-items:center"><div id="skinPic"></div><select id="skin"><option value="maroon">الرجل العنابي</option><option value="diva">Diva</option><option value="beach">رجل الشاطئ</option><option value="soldier">جندي</option></select></div>
+  <div class="row" style="align-items:center"><div id="skinPic"></div><select id="skin"><option value="maroon">الرجل العنابي</option><option value="diva">Diva</option><option value="beach">رجل الشاطئ</option><option value="star">ستار</option><option value="surfer">الهاواي</option><option value="army">الجيش</option><option value="blue">البندانا الزرقا</option><option value="skull">الجمجمة</option><option value="soldier">جندي</option></select></div>
   <table id="list"></table>
+  <input id="invite" maxlength="6" placeholder="كود الدعوة (اختياري)" dir="ltr" autocomplete="off">
   <button id="start">ابدأ الماتش</button>
   <button class="alt editBtn">⚙ إعدادات التحكم</button>
   <button id="leave" class="alt">خروج</button>
@@ -261,7 +262,7 @@ function loadMap(i) {
 const R = 0.4, STAND = 1.8, CROUCH = 1.15, LOW = 0.65;
 let HEIGHT = STAND, eye = 1.6, slide = null, nextSlide = 0;
 const me = { pos: [0, 0, 0], vy: 0, yaw: 0, pitch: 0, hp: 100, ammo: 5, ground: true, deadUntil: 0, nextShot: 0, reloadUntil: 0, scoped: false };
-let ws = null, myId = 0, room = null, playing = false, timeEnd = 0, recoil = 0;
+let lucky = false, ws = null, myId = 0, room = null, playing = false, timeEnd = 0, recoil = 0;
 const others = new Map();
 let tracers = [];
 
@@ -298,7 +299,8 @@ function crouchPress() {
 }
 function jump() {
   if (me.deadUntil || !me.ground) return;
-  if (me.crouch) return setCrouch(false);
+  if (me.crouch && !setCrouch(false)) return; // no headroom
+  slide = null;
   me.vy = 6.5;
 }
 function physics(dt, mx, mz) {
@@ -665,6 +667,16 @@ function fire() {
     const t = Math.min(body, h);
     if (t < dist) { dist = t; target = id; head = h <= body; }
   }
+  if (lucky) {
+    // the enemy in front that is closest to the crosshair and not behind a wall
+    let best = 0;
+    for (const [id, p] of others) {
+      if (p.dead) continue;
+      const q = p.model.position, v = [q.x - o[0], q.y + 1.68 * p.model.scale.y - o[1], q.z - o[2]], len = Math.hypot(...v), u = v.map((c) => c / len);
+      const facing = u[0] * d[0] + u[1] * d[1] + u[2] * d[2];
+      if (facing > best && !boxes.some((b) => ray(o, u, b.min, b.max) < len)) { best = facing; target = id; head = true; dist = len; d.splice(0, 3, ...u); }
+    }
+  }
   const to = o.map((v, i) => v + d[i] * dist);
   const from = [o[0] + d[0], o[1] + d[1] - 0.15, o[2] + d[2]];
   tracer(from, to, 0xffee88);
@@ -721,6 +733,7 @@ $("leave").onclick = $("leave2").onclick = quit;
 const showSkin = () => { const s = window.SKINS?.[$("skin").value]; $("skinPic").style.backgroundImage = s ? `url(${s.atlas})` : "none"; };
 $("skin").value = store.get("skin") || "maroon"; showSkin();
 $("skin").onchange = () => { store.set("skin", $("skin").value); showSkin(); send({ t: "skin", skin: $("skin").value }); };
+$("invite").oninput = () => { if ($("invite").value.trim().length === 6) send({ t: "invite", code: $("invite").value }); };
 $("start").onclick = $("again").onclick = () => send({ t: "start" });
 $("share").onclick = async () => {
   const url = `${location.origin}/?room=${code}`;
@@ -728,7 +741,8 @@ $("share").onclick = async () => {
 };
 
 function onMessage(m) {
-  if (m.t === "welcome") { myId = m.id; $("err").textContent = ""; $("code").textContent = code; show("lobby"); }
+  if (m.t === "invite") { if (m.ok) { lucky = true; $("invite").value = ""; $("invite").placeholder = "✓"; $("invite").blur(); } }
+  else if (m.t === "welcome") { lucky = false; $("invite").value = ""; $("invite").placeholder = "كود الدعوة (اختياري)"; myId = m.id; $("err").textContent = ""; $("code").textContent = code; show("lobby"); }
   else if (m.t === "error") $("err").textContent = m.m;
   else if (m.t === "room") {
     room = m;
@@ -884,6 +898,7 @@ function frame(now) {
   } else {
     for (let i = 0; i < 4; i++) physics(dt / 4, move[0], move[1]);
     eye += ((me.crouch ? (slide ? 0.75 : 1) : 1.6) - eye) * Math.min(1, dt * 15);
+    if (!me.ammo && !me.reloadUntil && now >= me.nextShot - 500) reload();
     if (me.reloadUntil && now >= me.reloadUntil) { me.ammo = 5; me.reloadUntil = 0; }
     if (now - sent > 100) { sent = now; send({ t: "pos", p: me.pos.map((v) => +v.toFixed(2)), y: +me.yaw.toFixed(2), c: me.crouch ? 1 : 0 }); }
   }
