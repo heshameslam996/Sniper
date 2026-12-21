@@ -84,7 +84,7 @@ td,th{padding:6px;border-bottom:1px solid #333}
   <div id="code"></div>
   <button id="share" class="alt">ابعت اللينك لأصحابك</button>
   <div id="info"></div>
-  <div class="row" style="align-items:center"><div id="skinPic"></div><select id="skin"><option value="maroon">الرجل العنابي</option><option value="soldier">جندي</option></select></div>
+  <div class="row" style="align-items:center"><div id="skinPic"></div><select id="skin"><option value="maroon">الرجل العنابي</option><option value="diva">Diva</option><option value="beach">رجل الشاطئ</option><option value="soldier">جندي</option></select></div>
   <table id="list"></table>
   <button id="start">ابدأ الماتش</button>
   <button class="alt editBtn">⚙ إعدادات التحكم</button>
@@ -483,8 +483,9 @@ const gun = makeRifle(); gunScene.add(gun);
 renderer.autoClear = false;
 
 /* ---------- soldier ---------- */
-// all points are in pixels of the skin's front picture (400 x 1199 crop, centre 200, feet 1145)
-const PX = 1.92 / 1135;
+// every body is measured on its own skin picture: rings are [y, front x, half width, back x]
+// inside a 400 x 1199 crop (centre 200, head top 12, feet 1145)
+const PX = 1.92 / 1133;
 const atlases = {};
 function skinMaterial(id) {
   if (!window.SKINS?.[id]) return null;
@@ -492,71 +493,83 @@ function skinMaterial(id) {
     const t = new THREE.Texture(), img = new Image();
     img.onload = () => { t.image = img; t.needsUpdate = true; };
     img.src = SKINS[id].atlas;
-    atlases[id] = new THREE.MeshLambertMaterial({ map: t, emissive: 0x777777, emissiveMap: t, side: THREE.DoubleSide });
+    atlases[id] = new THREE.MeshLambertMaterial({ map: t, emissive: 0x888888, emissiveMap: t, side: THREE.DoubleSide });
   }
   return atlases[id];
 }
-// smooth limb through rings [px, py, half width, half depth]; textured from the front and back pictures
-function limb(rings, pivot, material) {
-  const pos = [], uv = [], N = 14;
+// smooth body part through the rings, textured from the front and back pictures
+function limb(rings, pivot, material, deep, forward = 0) {
+  const pos = [], uv = [], N = 16;
   const point = (r, i) => {
-    const a = (i / N) * Math.PI * 2, x = -(r[0] - 200) * PX + Math.cos(a) * r[2] * PX;
-    return { x, y: (1145 - r[1]) * PX, z: Math.sin(a) * r[3] * PX, cx: r[0] };
+    const a = (i / N) * Math.PI * 2, c = Math.cos(a), sin = Math.sin(a);
+    return { x: -(r[1] - 200) * PX + c * r[2] * PX, y: (1145 - r[0]) * PX, z: sin * r[2] * deep * PX - forward, d: -c * r[2], r };
   };
   const add = (p, front) => {
     pos.push(p.x - pivot[0], p.y - pivot[1], p.z);
-    const fx = 200 - p.x / PX, px = p.cx + (fx - p.cx) * (p.y < 1.05 ? 0.76 : 0.85); // stay inside the silhouette
-    const u = front ? px / 800 : (400 + 201 + (200 - px)) / 800;
-    uv.push(u, 1 - ((1145 - p.y / PX) / 1199));
+    const d = p.d * 0.86; // stay inside the silhouette
+    uv.push((front ? p.r[1] + d : 400 + p.r[3] - d) / 800, 1 - p.r[0] / 1199);
   };
-  const tri = (a, b, c) => { const front = a.z + b.z + c.z < 0; add(a, front); add(b, front); add(c, front); };
+  const tri = (a, b, c) => { const front = a.z + b.z + c.z < -forward * 3; add(a, front); add(b, front); add(c, front); };
   for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < N; i++) {
     const a = point(rings[k], i), b = point(rings[k], i + 1), c = point(rings[k + 1], i + 1), d = point(rings[k + 1], i);
     tri(a, b, c); tri(a, c, d);
   }
   for (const r of [rings[0], rings[rings.length - 1]]) {
-    const mid = { x: -(r[0] - 200) * PX, y: (1145 - r[1]) * PX, z: 0, cx: r[0] };
+    const mid = { x: -(r[1] - 200) * PX, y: (1145 - r[0]) * PX, z: -forward, d: 0, r };
     for (let i = 0; i < N; i++) tri(mid, point(r, i), point(r, i + 1));
   }
   return geo(pos, uv, material);
 }
-const at = (px, py) => [-(px - 200) * PX, (1145 - py) * PX];
+const at = (ring) => [-(ring[1] - 200) * PX, (1145 - ring[0]) * PX];
 function joint(parent, parentPivot, pivot) {
   const g = new THREE.Group();
   g.position.set(pivot[0] - parentPivot[0], pivot[1] - parentPivot[1], 0);
   parent.add(g);
   return g;
 }
+// turn an arm so that the point "tip" (below the joint) heads for "goal"
+function aim(tip, goal) {
+  const len = Math.hypot(...tip), u = tip.map((v) => v / len), l2 = Math.hypot(...goal), w = goal.map((v) => v / l2);
+  return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...u), new THREE.Vector3(...w));
+}
 function makeSoldier(color, skinId) {
-  const g = new THREE.Group(), tex = skinMaterial(skinId);
+  const g = new THREE.Group(), tex = skinMaterial(skinId), b = window.SKINS[skinId] || window.SKINS.maroon;
   const paint = (c) => tex || new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
-  const shirt = paint(color), pants = paint(0x3b4233), dark = paint(0x1d1f1c), face = paint(0xd9a679), hat = paint(color);
-  const part = (parent, pivot, rings, m) => parent.add(limb(rings, pivot, m));
+  const shirt = paint(color), pants = paint(0x3b4233), dark = paint(0x1d1f1c), face = paint(0xd9a679);
+  const part = (parent, pivot, rings, m, deep = 1, forward = 0) => parent.add(limb(rings, pivot, m, deep, forward));
   const o = [0, 0];
-  part(g, o, [[200, 12, 8, 8], [200, 35, 45, 50], [200, 70, 62, 68], [200, 100, 66, 70]], hat);
-  part(g, o, [[200, 100, 66, 70], [200, 140, 68, 66], [200, 170, 55, 55], [200, 190, 38, 38]], face);
-  part(g, o, [[200, 175, 45, 40], [200, 205, 98, 55], [200, 245, 112, 68], [200, 320, 92, 62], [200, 410, 78, 52], [200, 455, 88, 58], [200, 530, 98, 66], [200, 585, 45, 45]], shirt);
-  g.legs = []; g.arms = [];
-  // s: -1 is the limb on the picture's left, +1 on the right
-  for (const s of [-1, 1]) {
-    const X = (d) => 200 + s * d;
-    const hipP = at(X(52), 520), hip = joint(g, o, hipP);
-    const d = s < 0 ? [45, 58, 72, 80, 94, 104, 109, 109, 115, 120, 122] : [45, 60, 80, 91, 112, 129, 137, 137, 148, 160, 165];
-    part(hip, hipP, [[X(d[0]), 505, 46, 58], [X(d[1]), 590, 53, 58], [X(d[2]), 680, 45, 50], [X(d[3]), 745, 39, 44], [X(d[4]), 840, 42, 46], [X(d[5]), 930, 33, 38], [X(d[6]), 975, 24, 29]], pants);
-    part(hip, hipP, [[X(d[7]), 965, 29, 36], [X(d[8]), 1040, 32, 42], [X(d[9]), 1100, 38, 70], [X(d[10]), 1143, 43, 80]], dark);
+  part(g, o, b.head.slice(0, 4), tex || paint(color));
+  part(g, o, b.head.slice(3), face);
+  part(g, o, b.torso, shirt, 0.6);
+  g.legs = [];
+  for (const [rings, foot] of [[b.legL, b.footL], [b.legR, b.footR]]) {
+    const hipP = at(rings[0][0]), hip = joint(g, o, hipP);
+    for (const r of rings) part(hip, hipP, r, pants, 0.9);
+    part(hip, hipP, foot, dark, 1.6, 0.04);
     g.legs.push(hip);
-    const shP = at(X(112), 235), sh = joint(g, o, shP);
-    part(sh, shP, [[X(100), 208, 25, 28], [X(120), 240, 42, 44], [X(137), 315, 36, 38], [X(150), 392, 32, 34]], shirt);
-    const elP = at(X(150), 392), el = joint(sh, shP, elP);
-    part(el, elP, [[X(150), 385, 32, 34], [X(163), 455, 31, 32], [X(170), 500, 23, 25]], shirt);
-    part(el, elP, [[X(170), 498, 24, 25], [X(176), 545, 28, 24], [X(174), 585, 14, 14]], dark);
-    g.arms.push([sh, el]);
   }
-  // arms forward around the rifle (arms[0] is the right hand, on the trigger)
-  const [[rs, re], [ls, le]] = g.arms;
-  rs.rotation.set(0.25, 0, -0.02); re.rotation.set(1.45, 0, -0.35);
-  ls.rotation.set(0.95, 0, 0.12); le.rotation.set(0.75, 0, 0.55);
-  const rifle = makeRifle(); rifle.position.set(0.14, 1.245, -0.25); rifle.scale.setScalar(0.62); g.add(rifle);
+  // both hands reach for the rifle (first arm is the right hand, on the trigger)
+  [[b.armL, [0.14, 1.19, -0.14]], [b.armR, [0.1, 1.23, -0.5]]].forEach(([rings, grip]) => {
+    const shP = at(rings[1]), elP = at(rings[3]), hand = at(rings[6]);
+    const sh = joint(g, o, shP), el = joint(sh, shP, elP);
+    part(sh, shP, rings.slice(0, 4), shirt);
+    part(el, elP, rings.slice(3, 6), shirt);
+    part(el, elP, rings.slice(5), dark);
+    // two-bone reach: upper arm and forearm lengths stay, the elbow drops down and out
+    const S = [shP[0], shP[1], 0], L1 = Math.hypot(elP[0] - shP[0], elP[1] - shP[1]), L2 = Math.hypot(hand[0] - elP[0], hand[1] - elP[1]);
+    const to = grip.map((v, i) => v - S[i]), dist = Math.min(Math.hypot(...to), (L1 + L2) * 0.999), dir = to.map((v) => v / Math.hypot(...to));
+    const along = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), out = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+    let pole = [Math.sign(shP[0]) * 0.6, -1, 0.2];
+    const dot = pole.reduce((s, v, i) => s + v * dir[i], 0);
+    pole = pole.map((v, i) => v - dot * dir[i]);
+    const pl = Math.hypot(...pole);
+    const elbow = dir.map((v, i) => v * along + (pole[i] / pl) * out);
+    const q1 = aim([elP[0] - shP[0], elP[1] - shP[1], 0], elbow);
+    sh.quaternion.copy(q1);
+    const fore = new THREE.Vector3(...to.map((v, i) => v - elbow[i])).applyQuaternion(q1.clone().invert());
+    el.quaternion.copy(aim([hand[0] - elP[0], hand[1] - elP[1], 0], [fore.x, fore.y, fore.z]));
+  });
+  const rifle = makeRifle(); rifle.position.set(0.12, 1.3, -0.26); rifle.scale.setScalar(0.62); g.add(rifle);
   g.walk = 0;
   return g;
 }
@@ -895,8 +908,9 @@ function frame(now) {
   if (!me.scoped && !me.deadUntil) {
     const low = me.reloadUntil ? 0.12 : 0;
     gun.scale.setScalar(0.86);
-    gun.position.set(0.505 * gunCam.aspect / 2.1, -0.363 - low, -0.56 + recoil * 1.5);
-    gun.rotation.set(-0.02 + recoil * 2 - low * 3, 0.255, 0);
+    const k = gunCam.aspect / 2.17;
+    gun.position.set(0.43 * k, -0.394 - low, -0.618 + recoil * 1.5);
+    gun.rotation.set(0.048 + recoil * 2 - low * 3, 0.058 * k, 0);
     renderer.clearDepth();
     if (gunCam.aspect !== camera.aspect) { gunCam.aspect = camera.aspect; gunCam.updateProjectionMatrix(); }
     renderer.render(gunScene, gunCam);

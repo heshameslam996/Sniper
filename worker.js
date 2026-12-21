@@ -11,6 +11,8 @@ const MANIFEST = JSON.stringify({
   icons: [{ src: "/icon.svg", sizes: "192x192 512x512 any", type: "image/svg+xml", purpose: "any" }],
 });
 
+const pickSkin = (s) => (["maroon", "diva", "beach", "soldier"].includes(s) ? s : "maroon");
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -58,7 +60,7 @@ export class Room {
       id, ws,
       name: (url.searchParams.get("name") || "لاعب").slice(0, 14),
       color: COLORS.find((c) => !used.includes(c)) ?? COLORS[0],
-      skin: url.searchParams.get("skin") === "soldier" ? "soldier" : "maroon", kills: 0, deaths: 0, hp: 100, lastShot: 0, protectedUntil: 0,
+      skin: pickSkin(url.searchParams.get("skin")), kills: 0, deaths: 0, hp: 100, lastShot: 0, protectedUntil: 0,
     };
     if (creating) {
       const q = url.searchParams;
@@ -116,7 +118,7 @@ export class Room {
       return this.all(this.startMsg());
     }
     if (m.t === "skin" && this.state !== "playing") {
-      p.skin = m.skin === "soldier" ? "soldier" : "maroon";
+      p.skin = pickSkin(m.skin);
       return this.sendRoom();
     }
     if (this.state !== "playing") return;
