@@ -684,8 +684,7 @@ function play(name, vol, seconds, offset = 0, delay = 0) {
 }
 function bang(vol, mine) {
   if (!audio || vol < 0.02) return;
-  // my own shot includes the bolt; other players' shots stop before it
-  if (play("awm", vol * 1.25, mine ? 0 : 0.8)) return;
+  if (play("awm", vol * 1.1)) return;
   noise(0, 0.09, "highpass", 1500, vol * 1.6);
   noise(0, 0.35, "lowpass", 2600, vol * 1.5);
   thump(0, 170, 38, 0.45, vol * 1.6);
@@ -707,7 +706,7 @@ function boltSound(at) { if (audio) { click(at, 2600, 0.7); noise(at + 0.05, 0.1
 function reloadSound() {
   if (!audio) return;
   // AK: its own recording; AWM: the bolt part of the shot recording
-  if (isAR() ? play("akReload", 1.3) : play("awm", 1.2, 0, 0.8, 0.7)) return;
+  if (isAR() ? play("akReload", 1.3) : play("awmReload", 1.2)) return;
   click(0.15, 1900, 0.7); noise(0.2, 0.18, "bandpass", 900, 0.2, 2);          // magazine out
   click(0.95, 1200, 0.9); thump(0.95, 220, 90, 0.08, 0.5); click(1.05, 2400, 0.6); // magazine in
   boltSound(1.45);
@@ -778,7 +777,6 @@ function fire() {
     me.yaw += (Math.random() - 0.5) * 0.006;
   } else {
     bang(0.8, true);
-    if (me.ammo && !samples.awm) boltSound(0.45);
     recoil = 0.05;
   }
 }
