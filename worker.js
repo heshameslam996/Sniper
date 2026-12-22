@@ -11,7 +11,7 @@ const MANIFEST = JSON.stringify({
   icons: [{ src: "/icon.svg", sizes: "192x192 512x512 any", type: "image/svg+xml", purpose: "any" }],
 });
 
-const pickSkin = (s) => (["maroon", "diva", "beach", "star", "surfer", "army", "blue", "skull", "soldier"].includes(s) ? s : "maroon");
+const pickSkin = (s) => (["dragon", "hanfu", "mummy", "cleo", "diva", "beach", "star", "surfer", "army", "blue", "skull"].includes(s) ? s : "army");
 
 const INVITE = "6ef2f3efcbe2d0df44a3526e0c79070bd66cf32b88605edc1dff86427e867a81";
 
@@ -68,7 +68,7 @@ export class Room {
       const q = url.searchParams;
       const mode = q.get("mode") === "time" ? "time" : "kills";
       const limit = Math.max(1, Math.min(100, parseInt(q.get("limit"), 10) || (mode === "time" ? 5 : 15)));
-      const map = Math.max(0, Math.min(2, parseInt(q.get("map"), 10) || 0));
+      const map = Math.max(0, Math.min(4, parseInt(q.get("map"), 10) || 0));
       const speed = [1, 1.5, 2, 2.5].includes(Number(q.get("speed"))) ? Number(q.get("speed")) : 1;
       this.settings = { mode, limit, map, speed, slide: q.get("slide") === "1", weapon: q.get("weapon") === "ar" ? "ar" : "sniper" };
       this.state = "lobby";

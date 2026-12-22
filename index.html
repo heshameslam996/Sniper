@@ -68,7 +68,7 @@ td,th{padding:6px;border-bottom:1px solid #333}
   <h1>🎯 قناص</h1>
   <input id="name" maxlength="14" placeholder="اسمك">
   <select id="weapon"><option value="sniper">🎯 مود سنايبر</option><option value="ar">🔥 مود رشاشات</option></select>
-  <select id="map"><option value="0">البلدة المدمرة</option><option value="1">قرية البيوت</option><option value="2">معبد الفراعنة</option></select>
+  <select id="map"><option value="0">البلدة المدمرة</option><option value="1">قرية البيوت</option><option value="2">معبد الفراعنة</option><option value="3">ميناء الحاويات</option><option value="4">قلعة الثلج</option></select>
   <div class="row">
     <select id="mode"><option value="kills">عدد كيلات</option><option value="time">بالوقت</option></select>
     <select id="limit"></select>
@@ -89,7 +89,7 @@ td,th{padding:6px;border-bottom:1px solid #333}
   <div id="code"></div>
   <button id="share" class="alt">ابعت اللينك لأصحابك</button>
   <div id="info"></div>
-  <div class="row" style="align-items:center"><div id="skinPic"></div><select id="skin"><option value="maroon">الرجل العنابي</option><option value="diva">Diva</option><option value="beach">رجل الشاطئ</option><option value="star">ستار</option><option value="surfer">الهاواي</option><option value="army">الجيش</option><option value="blue">البندانا الزرقا</option><option value="skull">الجمجمة</option><option value="soldier">جندي</option></select></div>
+  <div class="row" style="align-items:center"><div id="skinPic"></div><select id="skin"><option value="dragon">المحارب الصيني</option><option value="hanfu">الأميرة الزرقاء</option><option value="mummy">المومياء الذهبية</option><option value="cleo">الملكة الفرعونية</option><option value="diva">Diva</option><option value="beach">رجل الشاطئ</option><option value="star">ستار</option><option value="surfer">الهاواي</option><option value="army">الجيش</option><option value="blue">البندانا الزرقا</option><option value="skull">الجمجمة</option></select></div>
   <table id="list"></table>
   <input id="invite" maxlength="6" placeholder="كود الدعوة (اختياري)" dir="ltr" autocomplete="off">
   <button id="start">ابدأ الماتش</button>
@@ -228,6 +228,94 @@ const MAPS = [
       // obelisks, sand walls, crates
       for (const [x, z] of [[-10, -26], [10, 26]]) { B(x, z, 2, 2, 7, s2); B(x, z, 1.2, 1.2, 1.2, gold, 7); }
       for (const [x, z, w, d, h] of [[8, -24, 10, 1, 2.6], [-8, 24, 10, 1, 2.6], [-24, -20, 1, 8, 2.6], [24, 20, 1, 8, 2.6], [-12, 8, 2, 2, 1.4], [12, -8, 2, 2, 1.4], [22, -24, 5, 1, 1.2], [-22, 24, 5, 1, 1.2]]) B(x, z, w, d, h, s2);
+    },
+  },
+  { // container port
+    sky: 0x7db3d8, ground: 0x575e66, size: 36,
+    spawns: [[-32, -32], [32, 32], [-32, 32], [32, -32], [0, -32], [0, 32], [-32, 0], [32, 0]],
+    build() {
+      const R = 0xb23a2e, Bl = 0x2f5f9e, O = 0xd98a2b, G = 0x3f7d4e, Y = 0xd9b92b, W = 0xcfd3d6, K = 0x2e3338, wood = 0x8a6a3b;
+      const cx = (x, z, alongX, c, lvl = 0) => alongX ? B(x, z, 6, 2.4, 2.6, c, lvl * 2.6) : B(x, z, 2.4, 6, 2.6, c, lvl * 2.6);
+      // stairs whose top step touches `edge`; dir = climbing direction
+      const up = (axis, edge, other, dir, n, c, y = 0) => {
+        for (let i = 0; i < n; i++) {
+          const p = edge - dir * (0.4 + (n - 1 - i) * 0.8);
+          if (axis === "x") B(p, other, 0.8, 2.2, (i + 1) * 0.4, c, y); else B(other, p, 2.2, 0.8, (i + 1) * 0.4, c, y);
+        }
+      };
+      // north rows
+      cx(-17, -22, 1, R); up("x", -20, -22, 1, 6, W);
+      cx(-9, -22, 1, Bl);
+      cx(6, -23, 1, G);
+      cx(15, -23, 1, O); up("x", 18, -23, -1, 6, W);
+      cx(30, -16, 0, Y);
+      cx(-26, -14, 0, Bl);
+      cx(-17, -7, 1, Y);
+      cx(-6, -10, 0, R);
+      cx(8, -9, 1, Bl);
+      // central double stack
+      cx(-3, 0, 1, O); cx(3, 0, 1, O); cx(3, 0, 1, G, 1);
+      up("x", -6, 0, 1, 6, W);
+      up("x", 0, 0, 1, 6, W, 2.6);
+      // south half
+      cx(18, 8, 0, R); cx(10, 18, 1, Bl); up("z", 16.8, 10, 1, 6, W);
+      cx(-8, 16, 1, G); cx(-10, 26, 1, Y); cx(4, 26, 1, R);
+      cx(20, 22, 0, O); cx(28, 10, 0, G); cx(-18, 22, 0, Bl);
+      // watch towers
+      for (const [tx, tz, dir] of [[-24, 12, -1], [24, -12, 1]]) {
+        B(tx, tz, 5, 5, 0.4, K, 3.6);
+        for (const sx of [-2.3, 2.3]) for (const sz of [-2.3, 2.3]) B(tx + sx, tz + sz, 0.5, 0.5, 3.6, K);
+        B(tx - 2.4, tz, 0.2, 5, 0.9, W, 4); B(tx + 2.4, tz, 0.2, 5, 0.9, W, 4);
+        B(tx, tz - dir * -2.4, 5, 0.2, 0.9, W, 4);
+        up("z", tz - dir * 2.5, tx, dir, 10, W);
+      }
+      // jersey barriers and crates
+      for (const [x, z, a] of [[-12, -2, 1], [12, 2, 1], [-4, 8, 0], [4, -16, 0], [-22, 4, 0], [22, -2, 0], [-14, 12, 1], [14, -14, 1]]) a ? B(x, z, 2.4, 0.6, 1, W) : B(x, z, 0.6, 2.4, 1, W);
+      for (const [x, z] of [[14, -3], [-20, -16], [-2, 20], [24, 18]]) { B(x, z, 1.4, 1.4, 1.4, wood); B(x + 1.5, z + 0.3, 1.2, 1.2, 1.2, wood); B(x + 0.6, z + 0.1, 1, 1, 1, 0x6e5230, 1.4); }
+      // cranes (overhead beams)
+      B(-29, 20, 1.6, 1.6, 10, Y); B(-23, 20, 13, 1, 1, Y, 10);
+      B(29, 24, 1.6, 1.6, 10, Y); B(23, 24, 13, 1, 1, Y, 10);
+    },
+  },
+  { // snow fortress
+    sky: 0xbfd2e2, ground: 0xe9f0f5, size: 36,
+    spawns: [[-32, -32], [32, 32], [-32, 32], [32, -32], [0, -32], [0, 32], [-32, 0], [32, 0]],
+    build() {
+      const st = 0x7b8794, st2 = 0x65717e, ice = 0xa9d3ea, wood = 0x6b4a2f, pine = 0x2f5d46, pine2 = 0x3b7358, snow = 0xf7fbfd;
+      // keep walls with gates
+      B(-4.25, -7, 5.5, 1, 4, st); B(4.25, -7, 5.5, 1, 4, st);
+      B(-4.25, 7, 5.5, 1, 4, st); B(4.25, 7, 5.5, 1, 4, st);
+      B(-7, -4.25, 1, 5.5, 4, st); B(-7, 4.25, 1, 5.5, 4, st);
+      B(7, -4.25, 1, 5.5, 4, st); B(7, 4.25, 1, 5.5, 4, st);
+      B(0, -7, 3, 1, 0.8, st2, 3.2); B(0, 7, 3, 1, 0.8, st2, 3.2); // gate lintel strips (high)
+      // corner towers with outside stairs
+      for (const [tx, tz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) {
+        const sx = Math.sign(tx), sz = Math.sign(tz);
+        B(tx, tz, 3.4, 3.4, 4.4, st2);
+        B(tx, tz + sz * 1.6, 3.4, 0.2, 0.9, st, 4.4);
+        B(tx - sx * 1.6, tz, 0.2, 3.4, 0.9, st, 4.4);
+        // stairs run outward along x, climbing toward the tower
+        const edge = tx + sx * 1.7;
+        for (let i = 0; i < 11; i++) B(edge + sx * (0.4 + (10 - i) * 0.8), tz, 0.8, 2.2, (i + 1) * 0.4, st);
+      }
+      // inside the keep
+      B(0, -3.5, 3.4, 1.4, 1.2, wood); B(-3, 3, 1.2, 1.2, 2.6, st2); B(3, 3, 1.2, 1.2, 2.6, st2);
+      B(0, 3.5, 1.6, 1.6, 0.8, ice);
+      // frozen pond with a few ice blocks
+      B(-22, 22, 12, 9, 0.06, 0x9fd0ee);
+      B(-25, 20, 1.6, 1.6, 1.2, ice); B(-19, 24, 2, 1.4, 1.0, ice);
+      B(22, -22, 12, 9, 0.06, 0x9fd0ee);
+      B(24, -24, 1.6, 1.6, 1.2, ice); B(19, -20, 2, 1.4, 1.0, ice);
+      // igloos
+      for (const [x, z] of [[-24, -6], [24, 6]]) { B(x, z, 4.4, 4.4, 1.5, snow); B(x, z, 3, 3, 0.7, snow, 1.5); B(x, z + (z < 0 ? 2.3 : -2.3), 1.4, 0.6, 1.0, ice); }
+      // ice walls for cover
+      for (const [x, z, w, d] of [[-14, -16, 6, 0.8], [14, 16, 6, 0.8], [-16, 12, 0.8, 6], [16, -12, 0.8, 6], [0, -20, 5, 0.8], [0, 20, 5, 0.8], [-26, 8, 4, 0.8], [26, -8, 4, 0.8]]) B(x, z, w, d, 1.7, ice);
+      // pine trees
+      for (const [x, z] of [[-12, -26], [12, -26], [-12, 26], [12, 26], [-28, -18], [28, 18], [-28, 18], [28, -18], [-18, 0], [18, 0], [-15, -3], [15, 3], [-6, -16], [6, 16]]) {
+        B(x, z, 2.2, 2.2, 1.6, pine); B(x, z, 1.5, 1.5, 1.4, pine2, 1.6); B(x, z, 0.8, 0.8, 1.2, pine, 3.0);
+      }
+      // log stacks
+      for (const [x, z] of [[-30, -10], [30, 10], [10, -30], [-10, 30]]) { B(x, z, 3, 1, 1, wood); B(x, z, 2.6, 1, 0.8, 0x7c5a38, 1); }
     },
   },
 ];
@@ -589,7 +677,7 @@ function aim(tip, goal) {
   return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...u), new THREE.Vector3(...w));
 }
 function makeSoldier(color, skinId) {
-  const g = new THREE.Group(), tex = skinMaterial(skinId), b = window.SKINS[skinId] || window.SKINS.maroon;
+  const g = new THREE.Group(), tex = skinMaterial(skinId), b = window.SKINS[skinId] || window.SKINS.army;
   const paint = (c) => tex || new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
   const shirt = paint(color), pants = paint(0x3b4233), dark = paint(0x1d1f1c), face = paint(0xd9a679);
   const part = (parent, pivot, rings, m, deep = 1, forward = 0) => parent.add(limb(rings, pivot, m, deep, forward));
@@ -844,7 +932,7 @@ $("create").onclick = () => connect(Array.from({ length: 4 }, () => "ABCDEFGHJKM
 $("joinBtn").onclick = () => connect($("join").value.trim().toUpperCase(), false);
 $("leave").onclick = $("leave2").onclick = quit;
 const showSkin = () => { const s = window.SKINS?.[$("skin").value]; $("skinPic").style.backgroundImage = s ? `url(${s.atlas})` : "none"; };
-$("skin").value = store.get("skin") || "maroon"; showSkin();
+$("skin").value = store.get("skin") || "dragon"; showSkin();
 $("skin").onchange = () => { store.set("skin", $("skin").value); showSkin(); send({ t: "skin", skin: $("skin").value }); };
 $("invite").oninput = () => { if ($("invite").value.trim().length === 6) send({ t: "invite", code: $("invite").value }); };
 $("start").onclick = $("again").onclick = () => send({ t: "start" });
@@ -860,7 +948,7 @@ function onMessage(m) {
   else if (m.t === "room") {
     room = m;
     const s = m.settings, host = m.host === myId;
-    $("info").textContent = `${s.weapon === "ar" ? "رشاشات" : "سنايبر"} — ${["البلدة المدمرة", "قرية البيوت", "معبد الفراعنة"][s.map]} — ${s.mode === "time" ? s.limit + " دقايق" : "أول واحد يوصل " + s.limit + " كيل"} — السرعة ${s.speed}x${s.slide ? " — زحلقة" : ""}`;
+    $("info").textContent = `${s.weapon === "ar" ? "رشاشات" : "سنايبر"} — ${["البلدة المدمرة", "قرية البيوت", "معبد الفراعنة", "ميناء الحاويات", "قلعة الثلج"][s.map]} — ${s.mode === "time" ? s.limit + " دقايق" : "أول واحد يوصل " + s.limit + " كيل"} — السرعة ${s.speed}x${s.slide ? " — زحلقة" : ""}`;
     $("list").innerHTML = scoreRows(); $("board").innerHTML = scoreRows(); $("final").innerHTML = scoreRows();
     $("start").classList.toggle("hide", !host); $("again").classList.toggle("hide", !host);
   } else if (m.t === "start") {
